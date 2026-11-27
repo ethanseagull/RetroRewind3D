@@ -1,0 +1,26 @@
+Retro Rewind 3D: notices
+========================
+
+Retro Rewind 3D is a fork of Retro Rewind (Retro-Rewind-Team/rr-pulsar) and is
+distributed under the GNU General Public License, version 3; see LICENSE.
+
+It is built on the Mario Kart WiiDS 3DS port, which continues dudewhat's
+original Mario Kart Wii 3DS port, MiniBandit's continuation and Epic's Redux.
+MiniBandit's MIT notice is kept in licenses/MiniBandit-MIT.txt.
+
+Retro Rewind's code builds on Pulsar (MelgMKW, MIT) and MKW-SP (Pablo Stebler,
+MIT); their notices are in licenses/Pulsar-MIT.txt and licenses/MKW-SP-MIT.txt.
+
+Bundled and external components
+-------------------------------
+Kinoko, noclip.website and gclib: MIT; see licenses/.
+Citro3D: zlib; see licenses/ and vendor/citro3d/.
+ogws and mkw decompilation references: CC0; see licenses/.
+CFL Mii rendering source: jamesrhg/cfl-mii, revision and local hashes in
+vendor/sources.lock.json.
+CFL-tool: pinned in dependencies.json and fetched from its upstream by
+tools/build.py at build time. No tool checkout or IconBody.iqm is shipped.
+
+Game data
+---------
+Everything is converted from the player's own Mario Kart Wii disc and Retro Rewind download. Mario Kart Wii is copyright Nintendo. This is an unofficial fan project and isn't affiliated with Nintendo or the Retro Rewind team.

@@ -1,0 +1,23 @@
+{
+  "icon.png": {
+    "source": "Maintainer-supplied 256x256 PNG (Mario over a rainbow, Nov 26 update), copied byte for byte.",
+    "source_sha256": "527ace516682272e50818638df0b3d9449a2e0c240b447ce4494390defaa7027",
+    "sha256": "527ace516682272e50818638df0b3d9449a2e0c240b447ce4494390defaa7027",
+    "bytes": 92791
+  },
+  "logo.png": {
+    "sha256": "9eff3fe9983dce0b560eda3c55d575287fc96a4957f32fd293530c3a35025e89",
+    "bytes": 515402
+  },
+  "banneraudio.wav": {
+    "source": "Maintainer-supplied banneraudio.wav; replaces the superseded upstream CIA audio.",
+    "sha256": "4a41e5350d51704fc802c9df4d63bc9cf7f70609e992f035404cec32a1347b40",
+    "bytes": 529700,
+    "format": "PCM16",
+    "sample_rate": 44100,
+    "channels": 2,
+    "samples_per_channel": 132414,
+    "duration_seconds": 3.0025850340136055,
+    "processing": "Source copied byte for byte; no trimming, normalization or resampling."
+  }
+}

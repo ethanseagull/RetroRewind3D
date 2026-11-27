@@ -1,0 +1,4 @@
+{
+ "about": "Retro Rewind tracks to cook (tools/retro_rewind.py): \"all\" for every Retro and Custom race track in Retro Rewind's cups plus their variants, or a list of {set, index} for pilot cups.",
+ "tracks": "all"
+}

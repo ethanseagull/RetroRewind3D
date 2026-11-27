@@ -1,0 +1,82 @@
+diff --git a/src/rres/brres.ts b/src/rres/brres.ts
+index a691975..626d4d0 100644
+--- a/src/rres/brres.ts
++++ b/src/rres/brres.ts
+@@ -251,20 +251,23 @@ function parseTEX0(buffer: ArrayBufferSlice): TEX0 {
+ 
+     assert(readString(buffer, 0x00, 0x04) === 'TEX0');
+     const version = view.getUint32(0x08);
+-    const supportedVersions = [0x01, 0x03];
++    const supportedVersions = [0x01, 0x02, 0x03];
+     assert(supportedVersions.includes(version));
+ 
+-    const dataOffs = view.getUint32(0x10);
+-    const nameOffs = view.getUint32(0x14);
++    // TEX0 v2 (retail draw_demo) inserts a user-data offset before the
++    // image descriptor. Offsets still refer to the TEX0 start.
++    const descriptorBias = version === 0x02 ? 4 : 0;
++    const dataOffs = view.getUint32(0x10 + descriptorBias);
++    const nameOffs = view.getUint32(0x14 + descriptorBias);
+     const name = readString(buffer, nameOffs);
+ 
+-    const flags = view.getUint32(0x18);
+-    const width = view.getUint16(0x1C);
+-    const height = view.getUint16(0x1E);
+-    const format: GX.TexFormat = view.getUint32(0x20);
+-    const mipCountRaw = view.getUint32(0x24);
+-    const minLOD = view.getFloat32(0x28);
+-    const maxLOD = view.getFloat32(0x2C);
++    const flags = view.getUint32(0x18 + descriptorBias);
++    const width = view.getUint16(0x1C + descriptorBias);
++    const height = view.getUint16(0x1E + descriptorBias);
++    const format: GX.TexFormat = view.getUint32(0x20 + descriptorBias);
++    const mipCountRaw = view.getUint32(0x24 + descriptorBias);
++    const minLOD = view.getFloat32(0x28 + descriptorBias);
++    const maxLOD = view.getFloat32(0x2C + descriptorBias);
+     const mipCount = Math.ceil(Math.min(mipCountRaw, maxLOD + 1));
+ 
+     const data = buffer.subarray(dataOffs);
+@@ -625,7 +628,9 @@ function parseMDL0_VtxData(buffer: ArrayBufferSlice, vtxAttrib: GX.Attr): VtxBuf
+     // custom Mario Kart: Wii levels (like Night Factory).
+     const dataByteSize = compByteSize * count + 4;
+ 
+-    const data: ArrayBufferSlice = buffer.subarray(dataOffs, dataByteSize);
++    // Custom tracks also index past the array (Kinoko Cave's normals): the Wii
++    // reads whatever follows it, so the view runs on to the end of the file.
++    const data: ArrayBufferSlice = buffer.subarray(dataOffs, Math.max(dataByteSize, buffer.byteLength - dataOffs));
+     return { name, id, compCnt, compType, compShift, stride, count, buffer: data, offs: 0 };
+ }
+ 
+@@ -1098,9 +1103,10 @@ interface MDL0_SceneGraph {
+ }
+ 
+ function parseMDL0_SceneGraph(buffer: ArrayBufferSlice, byteCodeResDic: ResDicEntry[]): MDL0_SceneGraph {
+-    const nodeTreeResDicEntry = assertExists(byteCodeResDic.find((entry) => entry.name === "NodeTree"));
+-    const nodeTreeBuffer = buffer.subarray(nodeTreeResDicEntry.offs);
+-    const nodeTreeOps = parseMDL0_NodeTreeBytecode(nodeTreeBuffer);
++    // Custom tracks ship stub models without a NodeTree (and no draw lists):
++    // they draw nothing; read them as empty.
++    const nodeTreeResDicEntry = byteCodeResDic.find((entry) => entry.name === "NodeTree");
++    const nodeTreeOps = nodeTreeResDicEntry ? parseMDL0_NodeTreeBytecode(buffer.subarray(nodeTreeResDicEntry.offs)) : [];
+ 
+     let nodeMixOps: NodeMixOp[] = [];
+     const nodeMixResDicEntry = byteCodeResDic.find((entry => entry.name === "NodeMix"));
+@@ -1301,7 +1307,7 @@ function sampleFloatAnimationTrackLinear(track: FloatAnimationTrackLinear, frame
+ 
+     if (frame === 0)
+         return frames[0];
+-    else if (frame > n - 1)
++    else if (frame >= n - 1)
+         return frames[n - 1];
+ 
+     // Find the first frame.
+@@ -2808,6 +2814,9 @@ export function parse(buffer: ArrayBufferSlice): RRES {
+     if (texturesEntry) {
+         const texturesResDic = parseResDic(buffer, texturesEntry.offs);
+         for (const tex0Entry of texturesResDic) {
++            // Custom tracks may carry an entry that isn't a TEX0: skip it.
++            if (readString(buffer.subarray(tex0Entry.offs), 0, 4) !== 'TEX0')
++                continue;
+             const tex0_ = parseTEX0(buffer.subarray(tex0Entry.offs));
+             assert(tex0_.name === tex0Entry.name);
+             tex0.push(tex0_);

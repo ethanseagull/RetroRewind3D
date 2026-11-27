@@ -1,0 +1,120 @@
+#include "ResourceManager.hh"
+
+#include "game/system/RaceConfig.hh"
+
+#include <cstdlib>
+
+namespace Kinoko::System {
+
+#define ARCHIVE_COUNT 2
+
+static const char *const RESOURCE_PATHS[] = {
+        "/Race/Common",
+        nullptr,
+};
+
+/// @addr{0x805411FC}
+void *ResourceManager::getFile(const char *filename, size_t *size, ArchiveId id) {
+#ifdef KINOKO_QUIET
+    snprintf(s_lastFile, sizeof(s_lastFile), "%s", filename);
+#endif
+    s32 idx = static_cast<s32>(id);
+    return m_archives[idx]->isLoaded() ? m_archives[idx]->getFile(filename, size) : nullptr;
+}
+
+bool ResourceManager::customCourse() {
+    static const bool host = std::getenv("KINOKO_CUSTOM_COURSE") != nullptr;
+    return s_courseArchive != nullptr || host;
+}
+
+void *ResourceManager::getCommonBinary(const char *filename, size_t *size) {
+    if (void *file = getFile(filename, size, ArchiveId::Course)) {
+        return file;
+    }
+    return getFile(filename, size, ArchiveId::Core);
+}
+
+/// @addr{0x805414A8}
+void *ResourceManager::getBsp(Vehicle vehicle, size_t *size) {
+    char buffer[32];
+
+    const char *name = GetVehicleName(vehicle);
+    snprintf(buffer, sizeof(buffer), "/bsp/%s.bsp", name);
+
+    return m_archives[0]->isLoaded() ? m_archives[0]->getFile(buffer, size) : nullptr;
+}
+
+/// @addr{0x80540450}
+MultiDvdArchive *ResourceManager::load(s32 idx, const char *filename) {
+    // Course has a dedicated load function, so we do not want it here
+    ASSERT(idx != 1);
+
+    if (!filename) {
+        filename = RESOURCE_PATHS[idx];
+    }
+
+    if (!m_archives[idx]->isLoaded() && filename) {
+        m_archives[idx]->load(filename);
+    }
+
+    return m_archives[idx];
+}
+
+/// @addr{0x80540760}
+MultiDvdArchive *ResourceManager::load(Course courseId) {
+    char buffer[256];
+    snprintf(buffer, sizeof(buffer), "Race/Course/%s",
+            s_courseArchive ? s_courseArchive : COURSE_NAMES[static_cast<s32>(courseId)]);
+    m_archives[1]->load(buffer);
+    return m_archives[1];
+}
+
+/// @addr{0x805411E4}
+void ResourceManager::unmount(MultiDvdArchive *archive) {
+    archive->unmount();
+}
+
+/// @addr{0x8053FC4C}
+ResourceManager *ResourceManager::CreateInstance() {
+    ASSERT(!s_instance);
+    s_instance = EGG::egg_new<ResourceManager>();
+    return s_instance;
+}
+
+/// @addr{0x8053FC9C}
+void ResourceManager::DestroyInstance() {
+    ASSERT(s_instance);
+    auto *instance = s_instance;
+    s_instance = nullptr;
+    EGG::egg_delete(instance);
+}
+
+/// @addr{0x8053FCEC}
+ResourceManager::ResourceManager() {
+    m_archives = static_cast<MultiDvdArchive **>(
+            EGG::egg_alloc(ARCHIVE_COUNT * sizeof(MultiDvdArchive *)));
+    for (u8 i = 0; i < ARCHIVE_COUNT; i++) {
+        m_archives[i] = Create(i);
+    }
+}
+
+/// @addr{0x8053FF1C}
+ResourceManager::~ResourceManager() {
+    if (s_instance) {
+        s_instance = nullptr;
+        WARN("ResourceManager instance not explicitly handled!");
+    }
+}
+
+/// @addr{Inlined in 0x8053FCEC}
+MultiDvdArchive *ResourceManager::Create(u8 i) {
+    switch (i) {
+    default:
+        return EGG::egg_new<MultiDvdArchive>();
+    }
+}
+
+ResourceManager *ResourceManager::s_instance = nullptr;
+const char *ResourceManager::s_courseArchive = nullptr;
+
+} // namespace Kinoko::System
