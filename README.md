@@ -5,6 +5,13 @@
 [![X](https://img.shields.io/badge/X-@ethanseagull2-000000?logo=x&logoColor=white)](https://x.com/ethanseagull2)
 [![Release](https://img.shields.io/github/v/release/ethanseagull/RetroRewind3D?label=Release)](https://github.com/ethanseagull/RetroRewind3D/releases/latest)
 
+<p align="center">
+  <img src="docs/screenshots/snes-rainbow-road.jpg" alt="SNES Rainbow Road" width="200">
+  <img src="docs/screenshots/n64-bowsers-castle.jpg" alt="N64 Bowser's Castle" width="200">
+  <img src="docs/screenshots/gba-sky-garden.jpg" alt="GBA Sky Garden" width="200">
+  <img src="docs/screenshots/ds-waluigi-pinball.jpg" alt="DS Waluigi Pinball" width="200">
+</p>
+
 Retro Rewind on the 3DS. This is a fork of [Retro Rewind](https://github.com/Retro-Rewind-Team/rr-pulsar)
 running on the Mario Kart WiiDS port.
 
