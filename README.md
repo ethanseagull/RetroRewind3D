@@ -32,23 +32,83 @@ of Retro Rewind.
 
 - Your own **Mario Kart Wii USA** disc (RMCE01) as an ISO or WBFS
 - **Retro Rewind 6.13.5**, the zip or the `RetroRewind6` folder inside it
-- A Windows PC with about 110 GB free
+- A Windows, macOS or Linux computer with an internet connection and about 110 GB free
 - A 3DS with Luma3DS and FBI, and about 6 GB free on the SD card
 - DSP firmware dumped with DSP1, if your console has never had homebrew sound
 
 ## Building
 
+### Windows
+
 1. Download this repository and unzip it, or clone it.
 2. Double-click `Build.bat` and select your disc, then your Retro Rewind download.
 
-It downloads anything else it needs. The first build takes an hour or two; after that it only redoes what changed.
+It downloads anything else it needs.
+
+### macOS
+
+Install [Homebrew](https://brew.sh), then the tools:
+
+```sh
+brew install git python@3.12 node ffmpeg-full gcc@16
+curl -LO https://github.com/devkitPro/pacman/releases/latest/download/devkitpro-pacman-installer.pkg
+sudo installer -pkg devkitpro-pacman-installer.pkg -target /
+```
+
+On Apple Silicon, also run `softwareupdate --install-rosetta`.
+
+Open a new terminal, then build:
+
+```sh
+sudo dkp-pacman -Syu --needed --noconfirm 3ds-dev
+git clone https://github.com/ethanseagull/RetroRewind3D.git
+cd RetroRewind3D
+export CXX=g++-16
+export FFMPEG="$(brew --prefix ffmpeg-full)/bin/ffmpeg"
+python3.12 tools/build.py --disc ~/Games/RMCE01.wbfs --retro-rewind ~/Downloads/RetroRewind6
+```
+
+### Linux
+
+On Ubuntu 24.04 (x86-64), install the tools:
+
+```sh
+sudo apt update
+sudo apt install git python3.12 python3.12-venv build-essential nodejs npm ffmpeg wget
+wget https://apt.devkitpro.org/install-devkitpro-pacman
+chmod +x install-devkitpro-pacman
+sudo ./install-devkitpro-pacman
+sudo dkp-pacman -Syu --needed --noconfirm 3ds-dev
+```
+
+Then build:
+
+```sh
+git clone https://github.com/ethanseagull/RetroRewind3D.git
+cd RetroRewind3D
+python3.12 tools/build.py --disc ~/Games/RMCE01.wbfs --retro-rewind ~/Downloads/RetroRewind6
+```
+
+Other distributions need the same tools: Python 3.12 exactly, GCC 13 or newer,
+Node.js, an ffmpeg with soxr, and [devkitPro](https://devkitpro.org/wiki/Getting_Started).
+
+### All systems
+
+Change the two paths to where your disc and Retro Rewind download are. `--retro-rewind` takes the zip or the
+`RetroRewind6` folder. It's remembered, so later builds only need `--disc`.
+
+The first build takes an hour or two. Later builds only redo what changed. If a build stops, run it again and it
+picks up where it left off. The results are in `build/standard/output`.
+
+Only Windows has been tested so far.
 
 ## Installing
 
 1. Copy the `sd/3ds` folder to the root of your SD card.
 2. Install the `.cia` file with FBI.
 
-To update, run `Build.bat` again and repeat these steps. Your saves are kept.
+To update, run `Build.bat` again. On macOS or Linux, run `git pull`, then the build command again (with the
+`export` lines on macOS). Then copy and install the new files the same way. Your saves are kept.
 
 ## Controls
 
