@@ -18,6 +18,7 @@ of Retro Rewind.
 - Offline Time Trials, Knockout, Royale and the rest of Retro Rewind's offline modes
 - Dual-screen menus and a DS-style map on the bottom screen
 - 3D, 800px Mode, bloom, CRT and dynamic shadows
+- Retro visuals to invoke a feeling of nostalgia
 - No online play
 
 ## What you need
