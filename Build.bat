@@ -1,12 +1,11 @@
 @echo off
 setlocal
 rem Builds Retro Rewind 3D on Windows: double-click it and pick your disc
-rem image and your Retro Rewind download, or drop the disc image (and then the
-rem download) on this file. Anything missing is downloaded.
+rem image, or drop the disc image on this file. Everything else, Retro Rewind
+rem 6.13.5 included, is downloaded.
 title Retro Rewind 3D builder
 set "MKW_BAT=%~f0"
 set "MKW_DISC=%~1"
-set "MKW_RR=%~2"
 powershell -NoProfile -ExecutionPolicy Bypass -Command "$s=[IO.File]::ReadAllText($env:MKW_BAT);Invoke-Expression $s.Substring($s.IndexOf('#'+'POWERSHELL'))"
 set "MKW_RESULT=%errorlevel%"
 echo.
@@ -119,60 +118,6 @@ function Select-Disc {
     }
 }
 
-# Same checks as Pack in tools/retro_rewind.py: the RetroRewind6 folder (or the folder
-# holding it), or the pack zip with RetroRewind6/Binaries inside.
-function Test-Pack($Path) {
-    if (Test-Path -LiteralPath $Path -PathType Container) {
-        foreach ($dir in (Join-Path $Path 'RetroRewind6'), $Path) {
-            if (Test-Path -LiteralPath (Join-Path $dir 'Binaries\ConfigRT.pul') -PathType Leaf) { return '' }
-        }
-        return "That folder isn't a RetroRewind6 folder (it has no Binaries\ConfigRT.pul)."
-    }
-    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return "That file wasn't found." }
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
-    try { $zip = [IO.Compression.ZipFile]::OpenRead($Path) } catch { return "That file isn't a zip." }
-    try { $found = $zip.Entries | Where-Object { $_.FullName -like '*RetroRewind6/Binaries/*' } | Select-Object -First 1 }
-    finally { $zip.Dispose() }
-    if (-not $found) { return "That zip has no RetroRewind6\Binaries folder." }
-    return ''
-}
-
-# The build remembers the download in its work folder, so later builds ask nothing.
-function Select-Pack($Repo) {
-    $remembered = Join-Path $Repo 'build\standard\retro-rewind.json'
-    if (-not $env:MKW_RR -and (Test-Path -LiteralPath $remembered)) {
-        $old = (Get-Content -Raw -LiteralPath $remembered | ConvertFrom-Json).source
-        if ($old -and -not (Test-Pack $old)) { return '' }
-    }
-    Add-Type -AssemblyName System.Windows.Forms
-    $path = $env:MKW_RR
-    while ($true) {
-        if ($path) {
-            $problem = Test-Pack $path
-            if (-not $problem) { return (Resolve-Path -LiteralPath $path).ProviderPath }
-            Write-Host $problem -ForegroundColor Yellow
-        }
-        $owner = New-Object Windows.Forms.Form -Property @{ TopMost = $true; ShowInTaskbar = $false; Opacity = 0 }
-        $owner.Show()
-        $dialog = New-Object Windows.Forms.OpenFileDialog -Property @{
-            Title = 'Select your Retro Rewind download (the zip; Cancel to pick the RetroRewind6 folder instead)'
-            Filter = 'Retro Rewind pack (*.zip)|*.zip'
-        }
-        $picked = $dialog.ShowDialog($owner)
-        if ($picked -eq [Windows.Forms.DialogResult]::OK) { $path = $dialog.FileName }
-        else {
-            $folder = New-Object Windows.Forms.FolderBrowserDialog -Property @{
-                Description = 'Select your RetroRewind6 folder (from the Retro Rewind download)'
-            }
-            if ($folder.ShowDialog($owner) -ne [Windows.Forms.DialogResult]::OK) {
-                $owner.Close(); Say 'No Retro Rewind download selected, so nothing was built.'; exit 0
-            }
-            $path = $folder.SelectedPath
-        }
-        $owner.Close()
-    }
-}
-
 function Add-Git {
     if (-not $Fresh -and (Get-Command git -ErrorAction SilentlyContinue)) { return }
     $folder = Join-Path $Tools 'mingit'
@@ -251,8 +196,6 @@ Say "Disc: $Disc"
 
 $Here = Split-Path -Parent $env:MKW_BAT
 $Repo = if (Test-Path "$Here\.git") { $Here } else { Join-Path $Here $CloneName }
-$Pack = Select-Pack $Repo
-if ($Pack) { Say "Retro Rewind: $Pack" } else { Say 'Retro Rewind: the download the last build used' }
 $free = (Get-PSDrive ([IO.Path]::GetPathRoot($Here).Substring(0, 1))).Free / 1GB
 $need = if (Test-Path "$Repo\build\standard\state.json") { $UpdateFreeGB } else { $MinFreeGB }
 if ($free -lt $need) { Fail ("The build needs about {0} GB free on this drive; it has {1:N0} GB." -f $need, $free) }
@@ -294,10 +237,9 @@ $env:DEVKITPRO = $Dkp
 $env:DEVKITPRO_WIN = $Dkp
 if ($env:MKW_BOOTSTRAP_ONLY) { Say "Tools ready. Python: $PythonExe"; exit 0 }
 
-Say 'Building. The first build takes one to two hours and needs nothing from you.'
+Say 'Building. The first build downloads Retro Rewind 6.13.5 (about 2 GB), takes one to two hours and needs nothing from you.'
 Set-Location -LiteralPath $Repo
 $BuildArgs = @('tools/build.py', '--disc', $Disc)
-if ($Pack) { $BuildArgs += @('--retro-rewind', $Pack) }
 Invoke-Native { & $PythonExe @BuildArgs }
 if ($LASTEXITCODE) { Fail "The build stopped. Run this again to continue where it left off.`nLogs are in $Repo\build\standard\logs" }
 

@@ -3,7 +3,8 @@
 
     py -3.12 tools/build.py --disc <RMCE01.iso|.wbfs>
 
-It sets up .venv from requirements.txt, fetches the pinned converters in
+It downloads Retro Rewind 6.13.5 (about 2 GB, once; tools/release/toolchain.lock.json),
+sets up .venv from requirements.txt, fetches the pinned converters in
 dependencies.json (noclip, gclib, cfl-tool, pycgfx), extracts the disc, runs
 every cook and generated-header stage, compiles libcitro3d, libCFL and the
 game (MKW_RELEASE), builds the HOME banner and packages the release CIA and
@@ -185,16 +186,35 @@ def host_cxx(sdk):
                      'or set CXX to a C++23 compiler.')
 
 
-def download(url, sha256, cache):
+def download(url, sha256, cache, size=None):
+    """A pinned file in the cache folder. With its size known, a broken download
+    continues where it stopped and reports progress."""
     cache.mkdir(parents=True, exist_ok=True)
     target = cache / url.rsplit('/', 1)[1]
-    if target.is_file() and digest(target) == sha256:
+    if target.is_file() and (size is None or target.stat().st_size == size) and digest(target) == sha256:
         return target
-    log(f'Downloading {url}')
     part = target.with_suffix(target.suffix + '.part')
-    request = urllib.request.Request(url, headers={'User-Agent': 'mkw-3ds-build'})
-    with urllib.request.urlopen(request, timeout=60) as response, part.open('wb') as out:
-        shutil.copyfileobj(response, out, 1 << 20)
+    have = part.stat().st_size if size and part.is_file() and part.stat().st_size < size else 0
+    log(f'Downloading {url}' + (f' ({size / 1e9:.1f} GB)' if size else '') + (' (continuing)' if have else ''))
+    headers = {'User-Agent': 'mkw-3ds-build'}
+    if have:
+        headers['Range'] = f'bytes={have}-'
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=60) as response:
+            if have and response.status != 206:
+                have = 0
+            with part.open('ab' if have else 'wb') as out:
+                step = 1 << 28
+                report = (have // step + 1) * step
+                for block in iter(lambda: response.read(1 << 20), b''):
+                    out.write(block)
+                    have += len(block)
+                    if size and have >= report:
+                        log(f'  {have * 100 // size}%')
+                        report += step
+    except OSError as error:
+        raise BuildError(f'Couldn\'t download {url} ({error}). Check your internet connection and run the build again'
+                         + ('; it continues the download.' if size else '.'))
     if digest(part) != sha256:
         part.unlink()
         raise BuildError(f'{url} does not match its pinned SHA-256 (tools/release/toolchain.lock.json).')
@@ -306,19 +326,18 @@ def sync_source(source, state_path):
     log(f'Source copy: {copied} of {len(names)} files updated ({source})')
 
 
-def import_retro_rewind(args, work, source):
-    """The player's Retro Rewind tracks and music into source/data (tools/retro_rewind.py).
-    The folder is remembered in the work folder, so later builds need no --retro-rewind."""
-    remembered = work / 'retro-rewind.json'
-    folder = args.retro_rewind or read_json(remembered, {}).get('source')
-    if not folder:
-        return
-    folder = str(Path(folder).expanduser().resolve())
-    write_json(remembered, {'source': folder})
+def import_retro_rewind(work, source):
+    """Retro Rewind's tracks and music into source/data (tools/retro_rewind.py), always
+    from its full download of the version the game code is ported from
+    (toolchain.lock.json "retro-rewind"), fetched once into the work folder's downloads.
+    retro-rewind.json names it for the cooks that read the pack themselves."""
+    entry = json.loads((REPO / 'tools/release/toolchain.lock.json').read_text())['retro-rewind']
+    pack = download(entry['url'], entry['sha256'], work / 'downloads', entry['size'])
+    write_json(work / 'retro-rewind.json', {'source': str(pack), 'version': entry['version']})
     sys.path.insert(0, str(source / 'tools'))
     try:
         import retro_rewind
-        retro_rewind.import_pack(folder, source)
+        retro_rewind.import_pack(str(pack), source)
     finally:
         sys.path.pop(0)
 
@@ -410,7 +429,7 @@ def bootstrap(args):
     write_json(work / 'tools.json', tools)
     source = work / 'source'
     sync_source(source, work / 'source-files.json')
-    import_retro_rewind(args, work, source)
+    import_retro_rewind(work, source)
     fetch_dependencies(source)
     prepare_venv(source)
     if args.jobs is None:
@@ -1831,7 +1850,8 @@ def main():
     parser.add_argument('--jobs', type=int, help='parallel jobs (default: one per core, fewer when memory is short; 1 runs the stages one at a time in order)')
     parser.add_argument('--from', dest='start', metavar='STAGE', help='run this stage and all later ones again')
     parser.add_argument('--only', metavar='STAGE', help='run just this stage again (to test it; later stages are not rerun)')
-    parser.add_argument('--retro-rewind', metavar='FOLDER', help='your Retro Rewind download (the RetroRewind6 folder or the pack zip); remembered for later builds')
+    # Build.bat before the pinned download passes the player's pack; the build always uses 6.13.5.
+    parser.add_argument('--retro-rewind', help=argparse.SUPPRESS)
     parser.add_argument('--delete-converted', action='store_true', help='delete the converted data afterwards (about 20 GB); code-only updates still work')
     parser.add_argument('--list-stages', action='store_true', help='print the stage order and exit')
     parser.add_argument('--worker', action='store_true', help=argparse.SUPPRESS)
